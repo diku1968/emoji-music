@@ -1,0 +1,268 @@
+{
+  "entities": {
+    "GameRoom": {
+      "title": "GameRoom",
+      "description": "A synchronized Family Music Night quiz room hosted by a verified user.",
+      "type": "object",
+      "properties": {
+        "roomId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[A-Z0-9]{6}$",
+          "description": "6-character uppercase alphanumeric room join code."
+        },
+        "hostUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Firebase Auth UID of the room host (immutable)."
+        },
+        "hostName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Display name of the host."
+        },
+        "gameName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Title of the game session (e.g., Family Music Night)."
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["individual", "team"],
+          "description": "Individual or team scoring mode."
+        },
+        "difficulty": {
+          "type": "string",
+          "enum": ["easy", "medium", "hard", "mixed"],
+          "description": "Puzzle difficulty tier."
+        },
+        "language": {
+          "type": "string",
+          "enum": ["hindi", "gujarati", "mixed"],
+          "description": "Song language catalog."
+        },
+        "maxPlayers": {
+          "type": "integer",
+          "description": "Maximum allowed players (2 to 20)."
+        },
+        "songCount": {
+          "type": "integer",
+          "description": "Total number of song rounds (1 to 30)."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["lobby", "playing", "reveal", "finished"],
+          "description": "Current synchronized game lifecycle state."
+        },
+        "currentRound": {
+          "type": "integer",
+          "description": "Zero-indexed current song round."
+        },
+        "roundStartedAtMs": {
+          "type": "integer",
+          "description": "Epoch millisecond timestamp when current round started."
+        },
+        "roundDurationSec": {
+          "type": "integer",
+          "description": "Countdown timer duration in seconds (default 30)."
+        },
+        "puzzles": {
+          "type": "array",
+          "description": "Ordered list of AI-generated emoji song puzzles (1 to 30 items)."
+        },
+        "teams": {
+          "type": "array",
+          "description": "Optional list of up to 4 team names when mode is team."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "roomId",
+        "hostUid",
+        "hostName",
+        "gameName",
+        "mode",
+        "difficulty",
+        "language",
+        "maxPlayers",
+        "songCount",
+        "status",
+        "currentRound",
+        "roundStartedAtMs",
+        "roundDurationSec",
+        "puzzles",
+        "teams",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RoomPlayer": {
+      "title": "RoomPlayer",
+      "description": "A participant joined to a specific Family Music Night game room.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "roomId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[A-Z0-9]{6}$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "avatarColor": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "avatarEmoji": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16
+        },
+        "team": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "score": {
+          "type": "integer"
+        },
+        "correctCount": {
+          "type": "integer"
+        },
+        "streak": {
+          "type": "integer"
+        },
+        "isHost": {
+          "type": "boolean"
+        },
+        "joinedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "roomId",
+        "displayName",
+        "avatarColor",
+        "avatarEmoji",
+        "team",
+        "score",
+        "correctCount",
+        "streak",
+        "isHost",
+        "joinedAt",
+        "updatedAt"
+      ]
+    },
+    "RoundSubmission": {
+      "title": "RoundSubmission",
+      "description": "Immutable record of a player's answer submission for a specific round.",
+      "type": "object",
+      "properties": {
+        "roomId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[A-Z0-9]{6}$"
+        },
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "playerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "team": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "roundIndex": {
+          "type": "integer"
+        },
+        "guess": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "answerMode": {
+          "type": "string",
+          "enum": ["text", "choice"]
+        },
+        "isCorrect": {
+          "type": "boolean"
+        },
+        "usedHint": {
+          "type": "boolean"
+        },
+        "timeTakenMs": {
+          "type": "integer"
+        },
+        "pointsAwarded": {
+          "type": "integer"
+        },
+        "submittedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "roomId",
+        "uid",
+        "playerName",
+        "team",
+        "roundIndex",
+        "guess",
+        "answerMode",
+        "isCorrect",
+        "usedHint",
+        "timeTakenMs",
+        "pointsAwarded",
+        "submittedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/rooms/{roomId}": {
+      "schema": { "$ref": "#/entities/GameRoom" },
+      "description": "Top-level game room documents keyed by 6-character uppercase room code."
+    },
+    "/rooms/{roomId}/players/{playerId}": {
+      "schema": { "$ref": "#/entities/RoomPlayer" },
+      "description": "Active player roster and scores scoped to a specific room."
+    },
+    "/rooms/{roomId}/submissions/{submissionId}": {
+      "schema": { "$ref": "#/entities/RoundSubmission" },
+      "description": "Immutable round answer submissions keyed as {roundIndex}_{uid}."
+    }
+  }
+}

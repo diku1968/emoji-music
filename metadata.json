@@ -1,0 +1,8 @@
+{
+  "name": "Family Music Night - Musical Emoji Quiz",
+  "description": "Multiplayer real-time musical emoji quiz powered by Gemini AI and Firebase with YouTube playback and Android Capacitor support.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

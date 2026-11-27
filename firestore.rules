@@ -1,0 +1,334 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable security primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidRoomCode(code) {
+      return code is string && code.size() == 6 && code.matches('^[A-Z0-9]{6}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function roomPath(roomId) {
+      return /databases/$(database)/documents/rooms/$(roomId);
+    }
+
+    function playerPath(roomId, playerId) {
+      return /databases/$(database)/documents/rooms/$(roomId)/players/$(playerId);
+    }
+
+    // Entity validation blueprint: GameRoom
+    function isValidRoom(data, roomId) {
+      return data.roomId is string
+        && data.roomId == roomId
+        && isValidRoomCode(data.roomId)
+        && data.hostUid is string
+        && data.hostUid.size() >= 1
+        && data.hostUid.size() <= 128
+        && isValidId(data.hostUid)
+        && data.hostName is string
+        && data.hostName.size() >= 1
+        && data.hostName.size() <= 60
+        && data.gameName is string
+        && data.gameName.size() >= 1
+        && data.gameName.size() <= 80
+        && data.mode in ['individual', 'team']
+        && data.difficulty in ['easy', 'medium', 'hard', 'mixed']
+        && data.language in ['hindi', 'gujarati', 'mixed']
+        && data.maxPlayers is int
+        && data.maxPlayers >= 2
+        && data.maxPlayers <= 20
+        && data.songCount is int
+        && data.songCount >= 1
+        && data.songCount <= 30
+        && data.status in ['lobby', 'playing', 'reveal', 'finished']
+        && data.currentRound is int
+        && data.currentRound >= 0
+        && data.currentRound <= 30
+        && data.roundStartedAtMs is int
+        && data.roundStartedAtMs >= 0
+        && data.roundDurationSec is int
+        && data.roundDurationSec >= 10
+        && data.roundDurationSec <= 120
+        && data.puzzles is list
+        && data.puzzles.size() >= 1
+        && data.puzzles.size() <= 30
+        && data.puzzles[0] is map
+        && data.teams is list
+        && data.teams.size() <= 4
+        && (data.teams.size() == 0 || data.teams[0] is string)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Entity validation blueprint: RoomPlayer
+    function isValidPlayer(data, roomId, playerId) {
+      return data.uid is string
+        && data.uid == playerId
+        && isValidId(data.uid)
+        && data.roomId is string
+        && data.roomId == roomId
+        && isValidRoomCode(data.roomId)
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 40
+        && data.avatarColor is string
+        && data.avatarColor.size() >= 1
+        && data.avatarColor.size() <= 24
+        && data.avatarEmoji is string
+        && data.avatarEmoji.size() >= 1
+        && data.avatarEmoji.size() <= 16
+        && data.team is string
+        && data.team.size() <= 40
+        && data.score is int
+        && data.score >= 0
+        && data.score <= 100000
+        && data.correctCount is int
+        && data.correctCount >= 0
+        && data.correctCount <= 50
+        && data.streak is int
+        && data.streak >= 0
+        && data.streak <= 50
+        && data.isHost is bool
+        && data.joinedAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Entity validation blueprint: RoundSubmission
+    function isValidSubmission(data, roomId, submissionId) {
+      return data.roomId is string
+        && data.roomId == roomId
+        && isValidRoomCode(data.roomId)
+        && data.uid is string
+        && isValidId(data.uid)
+        && data.playerName is string
+        && data.playerName.size() >= 1
+        && data.playerName.size() <= 40
+        && data.team is string
+        && data.team.size() <= 40
+        && data.roundIndex is int
+        && data.roundIndex >= 0
+        && data.roundIndex <= 30
+        && submissionId == string(data.roundIndex) + '_' + data.uid
+        && data.guess is string
+        && data.guess.size() <= 120
+        && data.answerMode in ['text', 'choice']
+        && data.isCorrect is bool
+        && data.usedHint is bool
+        && data.timeTakenMs is int
+        && data.timeTakenMs >= 0
+        && data.timeTakenMs <= 35000
+        && data.pointsAwarded is int
+        && data.pointsAwarded >= 0
+        && data.pointsAwarded <= 1000
+        && data.submittedAt is timestamp;
+    }
+
+    match /rooms/{roomId} {
+      allow get: if isVerifiedUser() && isValidRoomCode(roomId);
+      allow list: if isVerifiedUser() && existing().hostUid == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidRoomCode(roomId)
+        && isValidRoom(incoming(), roomId)
+        && incoming().keys().hasAll([
+          'roomId', 'hostUid', 'hostName', 'gameName', 'mode', 'difficulty',
+          'language', 'maxPlayers', 'songCount', 'status', 'currentRound',
+          'roundStartedAtMs', 'roundDurationSec', 'puzzles', 'teams',
+          'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'roomId', 'hostUid', 'hostName', 'gameName', 'mode', 'difficulty',
+          'language', 'maxPlayers', 'songCount', 'status', 'currentRound',
+          'roundStartedAtMs', 'roundDurationSec', 'puzzles', 'teams',
+          'createdAt', 'updatedAt'
+        ])
+        && incoming().hostUid == request.auth.uid
+        && incoming().status == 'lobby'
+        && incoming().currentRound == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidRoomCode(roomId)
+        && isValidRoom(incoming(), roomId)
+        && existing().hostUid == request.auth.uid
+        && existing().status != 'finished'
+        && incoming().hostUid == existing().hostUid
+        && incoming().roomId == existing().roomId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Host updates puzzle deck or teams while in lobby
+          (
+            existing().status == 'lobby'
+            && incoming().status == 'lobby'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['puzzles', 'songCount', 'teams', 'updatedAt'])
+          )
+          ||
+          // Action 2: Host starts or advances to a playing round
+          (
+            (existing().status == 'lobby' || existing().status == 'reveal')
+            && incoming().status == 'playing'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'currentRound', 'roundStartedAtMs', 'updatedAt'])
+          )
+          ||
+          // Action 3: Host triggers round reveal
+          (
+            existing().status == 'playing'
+            && incoming().status == 'reveal'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+          ||
+          // Action 4: Host finishes the game and locks terminal state
+          (
+            (existing().status == 'playing' || existing().status == 'reveal')
+            && incoming().status == 'finished'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidRoomCode(roomId)
+        && existing().hostUid == request.auth.uid;
+
+      match /players/{playerId} {
+        allow get: if isVerifiedUser()
+          && isValidRoomCode(roomId)
+          && isValidId(playerId)
+          && exists(roomPath(roomId));
+
+        allow list: if isVerifiedUser() && existing().roomId == roomId;
+
+        allow create: if isVerifiedUser()
+          && isValidRoomCode(roomId)
+          && isValidId(playerId)
+          && playerId == request.auth.uid
+          && isValidPlayer(incoming(), roomId, playerId)
+          && incoming().keys().hasAll([
+            'uid', 'roomId', 'displayName', 'avatarColor', 'avatarEmoji',
+            'team', 'score', 'correctCount', 'streak', 'isHost',
+            'joinedAt', 'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'uid', 'roomId', 'displayName', 'avatarColor', 'avatarEmoji',
+            'team', 'score', 'correctCount', 'streak', 'isHost',
+            'joinedAt', 'updatedAt'
+          ])
+          && incoming().score == 0
+          && incoming().correctCount == 0
+          && incoming().streak == 0
+          && incoming().joinedAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(roomPath(roomId))
+          && get(roomPath(roomId)).data.status != 'finished'
+          && (incoming().isHost == (get(roomPath(roomId)).data.hostUid == request.auth.uid));
+
+        allow update: if isVerifiedUser()
+          && isValidRoomCode(roomId)
+          && isValidId(playerId)
+          && isValidPlayer(incoming(), roomId, playerId)
+          && playerId == request.auth.uid
+          && incoming().uid == existing().uid
+          && incoming().roomId == existing().roomId
+          && incoming().isHost == existing().isHost
+          && incoming().joinedAt == existing().joinedAt
+          && incoming().updatedAt == request.time
+          && exists(roomPath(roomId))
+          && get(roomPath(roomId)).data.status != 'finished'
+          && (
+            // Action 1: Player updates display name, avatar, or team in lobby
+            (
+              get(roomPath(roomId)).data.status == 'lobby'
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'displayName', 'team', 'avatarEmoji', 'avatarColor', 'updatedAt'
+              ])
+            )
+            ||
+            // Action 2: Player records bounded round score atomically during play
+            (
+              (get(roomPath(roomId)).data.status == 'playing' || get(roomPath(roomId)).data.status == 'reveal')
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'score', 'correctCount', 'streak', 'updatedAt'
+              ])
+              && incoming().score >= existing().score
+              && incoming().score <= existing().score + 1000
+              && incoming().correctCount >= existing().correctCount
+              && incoming().correctCount <= existing().correctCount + 1
+            )
+          );
+
+        allow delete: if isVerifiedUser()
+          && isValidRoomCode(roomId)
+          && isValidId(playerId)
+          && exists(roomPath(roomId))
+          && (
+            playerId == request.auth.uid
+            || get(roomPath(roomId)).data.hostUid == request.auth.uid
+          );
+      }
+
+      match /submissions/{submissionId} {
+        allow get: if isVerifiedUser()
+          && isValidRoomCode(roomId)
+          && isValidId(submissionId)
+          && exists(roomPath(roomId));
+
+        allow list: if isVerifiedUser() && existing().roomId == roomId;
+
+        allow create: if isVerifiedUser()
+          && isValidRoomCode(roomId)
+          && isValidId(submissionId)
+          && isValidSubmission(incoming(), roomId, submissionId)
+          && incoming().keys().hasAll([
+            'roomId', 'uid', 'playerName', 'team', 'roundIndex', 'guess',
+            'answerMode', 'isCorrect', 'usedHint', 'timeTakenMs',
+            'pointsAwarded', 'submittedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'roomId', 'uid', 'playerName', 'team', 'roundIndex', 'guess',
+            'answerMode', 'isCorrect', 'usedHint', 'timeTakenMs',
+            'pointsAwarded', 'submittedAt'
+          ])
+          && incoming().uid == request.auth.uid
+          && incoming().submittedAt == request.time
+          && (incoming().isCorrect == true || incoming().pointsAwarded == 0)
+          && exists(roomPath(roomId))
+          && get(roomPath(roomId)).data.status == 'playing'
+          && get(roomPath(roomId)).data.currentRound == incoming().roundIndex
+          && existsAfter(playerPath(roomId, request.auth.uid));
+
+        allow update: if false;
+
+        allow delete: if isVerifiedUser()
+          && isValidRoomCode(roomId)
+          && isValidId(submissionId)
+          && exists(roomPath(roomId))
+          && get(roomPath(roomId)).data.hostUid == request.auth.uid;
+      }
+    }
+  }
+}
