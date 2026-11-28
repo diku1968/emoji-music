@@ -285,7 +285,6 @@ function MusicNightApp() {
     if (!room) return;
     const freshConfig: GameConfig = {
       gameName: room.gameName,
-      playlistUrl: '',
       songCount: room.puzzles.length,
       maxPlayers: room.maxPlayers,
       mode: room.mode,
@@ -383,7 +382,7 @@ function MusicNightApp() {
                     Guess the song from emojis, race the 30-second clock, sing the chorus together.
                   </h1>
                   <p className="text-sm sm:text-base text-slate-300 leading-relaxed max-w-xl">
-                    Join a family room with a 6-character code or host your own night with YouTube playlists, AI-crafted emoji clues, and chorus hook video reveals.
+                    Write your favorite Hindi or Gujarati song names or lyric lines, let Gemini turn every song into clever emoji clues, and play live with family on their phones.
                   </p>
                 </div>
 
@@ -467,9 +466,9 @@ function MusicNightApp() {
             <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <div className="bg-[#181D2B] border border-white/[0.08] rounded-2xl p-5 space-y-2">
                 <Sparkles className="w-5 h-5 text-amber-400" />
-                <h2 className="font-display text-base font-bold text-white">Gemini Emoji Studio</h2>
+                <h2 className="font-display text-base font-bold text-white">Text-to-Emoji AI</h2>
                 <p className="text-xs text-slate-400 leading-relaxed">
-                  Direct meaning & creative emoji clues in 3 difficulty tiers, with English, Hindi, and Gujarati spelling tolerance.
+                  Type any song title or lyric line in English, Hindi, or Gujarati and get instant direct & creative emoji clues.
                 </p>
               </div>
               <div className="bg-[#181D2B] border border-white/[0.08] rounded-2xl p-5 space-y-2">
@@ -481,9 +480,9 @@ function MusicNightApp() {
               </div>
               <div className="bg-[#181D2B] border border-white/[0.08] rounded-2xl p-5 space-y-2">
                 <Music className="w-5 h-5 text-amber-400" />
-                <h2 className="font-display text-base font-bold text-white">Hook Video Reveal</h2>
+                <h2 className="font-display text-base font-bold text-white">Emoji Decode Reveal</h2>
                 <p className="text-xs text-slate-400 leading-relaxed">
-                  Every round ends with the official YouTube clip jumping right into the chorus hook so everyone sings along.
+                  Every round reveals the exact song line, artist clue, and how each emoji decoded the lyrics so everyone can sing along.
                 </p>
               </div>
               <div className="bg-[#181D2B] border border-white/[0.08] rounded-2xl p-5 space-y-2">

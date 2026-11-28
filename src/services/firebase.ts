@@ -154,33 +154,54 @@ export function pickAvatarPreset(seedText: string) {
 }
 
 function sanitizePuzzle(puzzle: EmojiPuzzle): EmojiPuzzle {
+  const safeLanguage =
+    puzzle.language === 'gujarati' || puzzle.language === 'english' ? puzzle.language : 'hindi';
+  const safeSequence = Array.isArray(puzzle.emojiSequence)
+    ? puzzle.emojiSequence.map((e) => String(e).slice(0, 16)).filter(Boolean).slice(0, 6)
+    : [];
+  const safeMappings = Array.isArray(puzzle.wordMappings)
+    ? puzzle.wordMappings
+        .map((m) => ({
+          emoji: String(m?.emoji || '').slice(0, 16),
+          word: String(m?.word || '').slice(0, 60),
+        }))
+        .filter((m) => m.emoji.length > 0 && m.word.length > 0)
+        .slice(0, 6)
+    : [];
+
   return {
     id: String(puzzle.id || 'song').slice(0, 64),
-    videoId: String(puzzle.videoId || '').slice(0, 32),
-    songTitle: String(puzzle.songTitle || 'Untitled Song').slice(0, 80),
-    artist: String(puzzle.artist || 'Various Artists').slice(0, 80),
+    songTitle: String(puzzle.songTitle || 'Untitled Song').slice(0, 100),
+    artist: String(puzzle.artist || 'Unknown / Custom').slice(0, 80),
     movie: String(puzzle.movie || '').slice(0, 80),
-    language: puzzle.language === 'gujarati' ? 'gujarati' : 'hindi',
-    directEmojis: String(puzzle.directEmojis || '🎵🎤✨').slice(0, 48),
-    creativeEmojis: String(puzzle.creativeEmojis || '🎶🎬💫').slice(0, 48),
+    language: safeLanguage,
+    directEmojis: String(puzzle.directEmojis || '').slice(0, 48),
+    creativeEmojis: String(puzzle.creativeEmojis || '').slice(0, 48),
     variants: {
-      easy: String(puzzle.variants?.easy || puzzle.directEmojis || '🎵🎤✨').slice(0, 48),
-      medium: String(puzzle.variants?.medium || puzzle.creativeEmojis || '🎶✨').slice(0, 48),
-      hard: String(puzzle.variants?.hard || '🎼🌌✨').slice(0, 48),
+      easy: String(puzzle.variants?.easy || puzzle.directEmojis || '').slice(0, 48),
+      medium: String(puzzle.variants?.medium || puzzle.creativeEmojis || '').slice(0, 48),
+      hard: String(puzzle.variants?.hard || '').slice(0, 48),
     },
+    emojiSequence: safeSequence,
+    wordMappings: safeMappings,
     activeDifficulty:
       puzzle.activeDifficulty === 'easy' || puzzle.activeDifficulty === 'medium' || puzzle.activeDifficulty === 'hard'
         ? puzzle.activeDifficulty
         : 'medium',
     activeStyle: puzzle.activeStyle === 'creative' ? 'creative' : 'direct',
     acceptedVariations: (puzzle.acceptedVariations || [puzzle.songTitle])
-      .map((v) => String(v).slice(0, 80))
+      .map((v) => String(v).slice(0, 100))
       .slice(0, 8),
-    hintArtistOrMovie: String(puzzle.hintArtistOrMovie || puzzle.artist || 'Bollywood Classic').slice(0, 80),
-    distractors: (puzzle.distractors || ['Tum Hi Ho', 'Chogada', 'Kabira'])
-      .map((d) => String(d).slice(0, 80))
+    hintArtistOrMovie: String(puzzle.hintArtistOrMovie || puzzle.artist || 'Popular Song').slice(0, 80),
+    distractors: (puzzle.distractors || ['Yellow Submarine', 'Dancing Queen', 'Purple Rain'])
+      .map((d) => String(d).slice(0, 100))
       .slice(0, 3),
-    hookStartSeconds: Math.max(0, Math.min(240, Math.floor(Number(puzzle.hookStartSeconds) || 35))),
+    emojiExplanation: String(puzzle.emojiExplanation || '').slice(0, 160),
+    sourceType:
+      puzzle.sourceType === 'host_lyrics' || puzzle.sourceType === 'custom_text'
+        ? puzzle.sourceType
+        : 'verified_title',
+    qualityStatus: puzzle.qualityStatus === 'needs_review' ? 'needs_review' : 'approved',
   };
 }
 

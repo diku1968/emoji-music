@@ -8,15 +8,23 @@ import {
   HelpCircle,
   Keyboard,
   LayoutGrid,
+  Music2,
   Send,
   Trophy,
   XCircle,
 } from 'lucide-react';
-import { getActivePuzzleEmojis } from '../services/gemini.ts';
+import vinylCoverImg from '../assets/images/playlist_vinyl_cover_1795708262892.jpg';
+import {
+  buildPlayerStageSnapshot,
+  formatLanguageLabel,
+  getActivePuzzleEmojis,
+  type PlayerStageSnapshot,
+} from '../services/gemini.ts';
 import type { AnswerMode, GameRoom, RoomPlayer, RoundSubmission } from '../types.ts';
 import { calculateRoundPoints, isFuzzyMatch } from '../utils/fuzzyMatch.ts';
 import { soundEngine } from '../utils/sound.ts';
-import { YouTubePlayer } from './YouTubePlayer.tsx';
+
+export { buildPlayerStageSnapshot, type PlayerStageSnapshot };
 
 interface EmojiStageProps {
   room: GameRoom;
@@ -282,7 +290,7 @@ export function EmojiStage({
           <div className="lg:col-span-8 space-y-5">
             <section className="bg-[#181D2B] border border-white/[0.08] rounded-3xl p-6 sm:p-10 text-center space-y-5">
               <p className="text-xs font-medium text-amber-400">
-                Decode the {puzzle.language === 'gujarati' ? 'Gujarati' : 'Hindi'} Song
+                Decode the {formatLanguageLabel(puzzle.language)} Song
               </p>
 
               <div
@@ -359,7 +367,7 @@ export function EmojiStage({
                   </div>
                 </div>
                 <p className="text-xs text-slate-300 pt-1">
-                  Answer locked! Waiting for remaining players or timer to reveal the YouTube clip...
+                  Answer locked! Waiting for remaining players or timer to reveal the song answer...
                 </p>
               </div>
             ) : (
@@ -465,7 +473,7 @@ export function EmojiStage({
                   className="material-ripple w-full min-h-[48px] px-4 py-3 rounded-xl bg-amber-400 text-[#10131C] font-semibold text-sm hover:bg-amber-300 flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <Eye className="w-4 h-4" />
-                  <span>Reveal Answer & Play Clip</span>
+                  <span>Reveal Answer Now</span>
                 </button>
               </div>
             )}
@@ -498,47 +506,82 @@ export function EmojiStage({
         </div>
       )}
 
-      {/* STEP 6: REVEAL & YOUTUBE PLAYBACK */}
+      {/* STEP 6: ANSWER REVEAL & EMOJI DECODE */}
       {room.status === 'reveal' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <div className="lg:col-span-7 space-y-5">
-            <section className="bg-[#181D2B] border border-white/[0.08] rounded-2xl p-6 space-y-4">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <p className="text-xs font-medium text-amber-400">
-                    Answer Revealed · Song {roundIndex + 1} of {room.puzzles.length}
-                  </p>
-                  <h2 className="font-display text-2xl sm:text-3xl font-bold text-white mt-1">
-                    {puzzle.songTitle}
-                  </h2>
-                  <p className="text-sm text-slate-300 mt-1">
-                    {puzzle.artist}
-                    {puzzle.movie ? ` · ${puzzle.movie}` : ''}
-                  </p>
+            <section className="bg-[#181D2B] border border-white/[0.08] rounded-3xl overflow-hidden">
+              <div className="relative h-44 sm:h-52 bg-[#0D1018]">
+                <img
+                  src={vinylCoverImg}
+                  alt={`${puzzle.songTitle} reveal cover`}
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover opacity-55"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#181D2B] via-[#181D2B]/60 to-transparent" />
+                <div className="absolute inset-x-6 bottom-5 flex items-end justify-between gap-4">
+                  <div className="min-w-0">
+                    <p className="text-xs font-medium text-amber-400">
+                      Answer Revealed · {formatLanguageLabel(puzzle.language)} · Song {roundIndex + 1} of{' '}
+                      {room.puzzles.length}
+                    </p>
+                    <h2 className="font-display text-2xl sm:text-4xl font-bold text-white mt-1 leading-tight">
+                      {puzzle.songTitle}
+                    </h2>
+                    <p className="text-sm text-slate-200 mt-1">
+                      {puzzle.artist}
+                      {puzzle.movie ? ` · ${puzzle.movie}` : ''}
+                    </p>
+                  </div>
+                  <div className="w-12 h-12 rounded-2xl bg-amber-400/15 border border-amber-400/30 flex items-center justify-center text-amber-300 shrink-0">
+                    <Music2 className="w-6 h-6" />
+                  </div>
                 </div>
-                <div className="text-3xl sm:text-4xl tracking-wider select-none">{activeEmoji}</div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-white/[0.06] text-xs">
-                <div>
-                  <span className="text-slate-400 block">Direct Meaning</span>
-                  <span className="text-xl mt-0.5 block">{puzzle.directEmojis}</span>
+              <div className="p-6 space-y-5">
+                <div className="py-5 px-4 rounded-2xl bg-[#10131C] border border-white/[0.06] text-center space-y-3">
+                  <p className="text-4xl sm:text-5xl tracking-[0.16em] select-none">{activeEmoji}</p>
+                  {puzzle.wordMappings && puzzle.wordMappings.length > 0 && (
+                    <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
+                      {puzzle.wordMappings.map((m, idx) => (
+                        <span
+                          key={`${puzzle.id}-reveal-m-${idx}`}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#181D2B] border border-white/10 text-xs sm:text-sm text-white"
+                        >
+                          <span className="text-base">{m.emoji}</span>
+                          <span className="text-slate-500">=</span>
+                          <span className="font-medium text-amber-200">{m.word}</span>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  {puzzle.emojiExplanation && (
+                    <p className="text-sm text-slate-300 pt-1 leading-relaxed">
+                      {puzzle.emojiExplanation}
+                    </p>
+                  )}
                 </div>
-                <div>
-                  <span className="text-slate-400 block">Creative / Vibe</span>
-                  <span className="text-xl mt-0.5 block">{puzzle.creativeEmojis}</span>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  <div className="p-3.5 rounded-xl bg-[#141825] border border-white/[0.06]">
+                    <span className="text-slate-400 block">Direct Meaning Emojis</span>
+                    <span className="text-2xl mt-1 block tracking-wider">{puzzle.directEmojis}</span>
+                  </div>
+                  <div className="p-3.5 rounded-xl bg-[#141825] border border-white/[0.06]">
+                    <span className="text-slate-400 block">Creative / Vibe Emojis</span>
+                    <span className="text-2xl mt-1 block tracking-wider">{puzzle.creativeEmojis}</span>
+                  </div>
                 </div>
+
+                {puzzle.acceptedVariations && puzzle.acceptedVariations.length > 0 && (
+                  <p className="text-xs text-slate-400 leading-relaxed">
+                    <span className="text-slate-300 font-medium">Also accepted:</span>{' '}
+                    {puzzle.acceptedVariations.slice(0, 6).join(' · ')}
+                  </p>
+                )}
               </div>
             </section>
-
-            {/* Official YouTube Video Snippet Starting at Song Hook */}
-            <YouTubePlayer
-              videoId={puzzle.videoId}
-              songTitle={puzzle.songTitle}
-              artist={puzzle.artist}
-              hookStartSeconds={puzzle.hookStartSeconds}
-              autoplay={true}
-            />
           </div>
 
           <div className="lg:col-span-5 space-y-4">

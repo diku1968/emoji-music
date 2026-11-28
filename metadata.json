@@ -1,6 +1,6 @@
 {
   "name": "Family Music Night - Musical Emoji Quiz",
-  "description": "Multiplayer real-time musical emoji quiz powered by Gemini AI and Firebase with YouTube playback and Android Capacitor support.",
+  "description": "Multiplayer real-time musical emoji quiz where the host enters Hindi or Gujarati song text, AI generates emoji puzzles, and players race a 30-second clock.",
   "requestFramePermissions": [],
   "majorCapabilities": [
     "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"

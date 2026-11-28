@@ -1,41 +1,32 @@
-import type { DifficultyLevel, EmojiPuzzle, LanguageOption, PlaylistTrack } from '../types.ts';
+import type { DifficultyLevel, EmojiPuzzle, LanguageOption, SongTextEntry } from '../types.ts';
 
-export interface ParsePlaylistResponse {
-  source: 'youtube' | 'fallback';
-  playlistId: string | null;
-  warning: string | null;
-  tracks: PlaylistTrack[];
-}
-
-export async function parseYouTubePlaylist(params: {
-  playlistUrl: string;
-  language: LanguageOption;
-  songCount: number;
-}): Promise<ParsePlaylistResponse> {
-  const response = await fetch('/api/youtube/playlist', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(params),
-  });
-
-  const data = await response.json();
-  if (!response.ok) {
-    throw new Error(data?.error || 'Could not load playlist tracks.');
-  }
-  return data as ParsePlaylistResponse;
+function getGeminiApiEndpoint(): string {
+  const base = ((import.meta.env?.VITE_API_BASE_URL as string | undefined) || '')
+    .trim()
+    .replace(/\/+$/, '');
+  return `${base}/api/gemini/puzzles`;
 }
 
 export async function generateEmojiPuzzles(params: {
-  tracks: PlaylistTrack[];
+  entries: SongTextEntry[];
   difficulty: DifficultyLevel;
   language: LanguageOption;
   rerollFeedback?: string;
+  preserveSongTitles?: boolean;
 }): Promise<EmojiPuzzle[]> {
-  const response = await fetch('/api/gemini/puzzles', {
+  const endpoint = getGeminiApiEndpoint();
+  const response = await fetch(endpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(params),
   });
+
+  const contentType = response.headers.get('content-type') || '';
+  if (!contentType.includes('application/json')) {
+    throw new Error(
+      'AI backend server was not reached. If hosting on GitHub Pages, set VITE_API_BASE_URL to your deployed backend URL (e.g., Cloud Run or Render) in GitHub Repository Variables.'
+    );
+  }
 
   const data = await response.json();
   if (!response.ok) {
@@ -50,35 +41,41 @@ export async function rerollSinglePuzzle(
   difficulty: DifficultyLevel,
   language: LanguageOption
 ): Promise<EmojiPuzzle> {
-  const track: PlaylistTrack = {
+  const entry: SongTextEntry = {
     id: puzzle.id,
-    videoId: puzzle.videoId,
-    rawTitle: puzzle.songTitle,
-    cleanTitle: puzzle.songTitle,
-    artist: puzzle.artist,
-    movie: puzzle.movie,
+    songText: puzzle.sourceText || puzzle.songTitle,
+    artistOrMovie: [puzzle.artist, puzzle.movie].filter(Boolean).join(' · '),
     language: puzzle.language,
-    hookStartSeconds: puzzle.hookStartSeconds,
-    approved: true,
   };
 
   const [updated] = await generateEmojiPuzzles({
-    tracks: [track],
+    entries: [entry],
     difficulty,
     language,
-    rerollFeedback: `Generate a completely fresh, funnier, and more distinct set of emojis different from "${puzzle.directEmojis}" and "${puzzle.creativeEmojis}".`,
+    preserveSongTitles: true,
+    rerollFeedback: `Keep the exact same song "${puzzle.songTitle}" in ${puzzle.language}. Generate a fresh, sequential 3–6 word-to-emoji sequence with accurate wordMappings different from "${puzzle.directEmojis}" and "${puzzle.creativeEmojis}".`,
   });
 
   if (!updated) {
     throw new Error('AI returned an empty puzzle during reroll.');
   }
-  return updated;
+
+  return {
+    ...updated,
+    songTitle: puzzle.songTitle,
+    language: puzzle.language,
+    activeDifficulty: puzzle.activeDifficulty,
+    activeStyle: puzzle.activeStyle,
+  };
 }
 
-/**
- * Helper to return the currently selected emoji display string for a puzzle
- * based on the host's chosen difficulty variant or direct/creative style.
- */
+export function formatLanguageLabel(language: string): string {
+  if (language === 'gujarati') return 'Gujarati';
+  if (language === 'english') return 'English';
+  if (language === 'mixed') return 'Mixed';
+  return 'Hindi';
+}
+
 export function getActivePuzzleEmojis(puzzle: EmojiPuzzle): string {
   if (puzzle.activeStyle === 'creative') {
     return puzzle.creativeEmojis;
@@ -86,4 +83,51 @@ export function getActivePuzzleEmojis(puzzle: EmojiPuzzle): string {
   if (puzzle.activeDifficulty === 'easy') return puzzle.variants.easy || puzzle.directEmojis;
   if (puzzle.activeDifficulty === 'hard') return puzzle.variants.hard || puzzle.creativeEmojis;
   return puzzle.variants.medium || puzzle.directEmojis;
+}
+
+export interface PlayerStageSnapshot {
+  phase: 'playing' | 'reveal';
+  languageLabel: string;
+  activeEmoji: string;
+  songTitle: string | null;
+  singer: string | null;
+  movie: string | null;
+  wordMappings: EmojiPuzzle['wordMappings'];
+  explanation: string | null;
+}
+
+/**
+ * Pure projection guaranteeing zero answer leakage: song title, singer,
+ * word mappings, and explanation remain strictly hidden until status === 'reveal'.
+ */
+export function buildPlayerStageSnapshot(
+  status: 'lobby' | 'playing' | 'reveal' | 'finished',
+  puzzle: EmojiPuzzle
+): PlayerStageSnapshot {
+  const languageLabel = formatLanguageLabel(puzzle.language);
+  const activeEmoji = getActivePuzzleEmojis(puzzle);
+
+  if (status !== 'reveal') {
+    return {
+      phase: 'playing',
+      languageLabel,
+      activeEmoji,
+      songTitle: null,
+      singer: null,
+      movie: null,
+      wordMappings: [],
+      explanation: null,
+    };
+  }
+
+  return {
+    phase: 'reveal',
+    languageLabel,
+    activeEmoji,
+    songTitle: puzzle.songTitle,
+    singer: puzzle.artist,
+    movie: puzzle.movie || null,
+    wordMappings: Array.isArray(puzzle.wordMappings) ? puzzle.wordMappings : [],
+    explanation: puzzle.emojiExplanation || null,
+  };
 }

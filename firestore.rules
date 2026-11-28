@@ -57,7 +57,7 @@ service cloud.firestore {
         && data.gameName.size() <= 80
         && data.mode in ['individual', 'team']
         && data.difficulty in ['easy', 'medium', 'hard', 'mixed']
-        && data.language in ['hindi', 'gujarati', 'mixed']
+        && data.language in ['hindi', 'gujarati', 'english', 'mixed']
         && data.maxPlayers is int
         && data.maxPlayers >= 2
         && data.maxPlayers <= 20

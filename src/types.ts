@@ -1,29 +1,31 @@
 export type GameMode = 'individual' | 'team';
 export type DifficultyLevel = 'easy' | 'medium' | 'hard' | 'mixed';
-export type LanguageOption = 'hindi' | 'gujarati' | 'mixed';
+export type SongLanguage = 'hindi' | 'gujarati' | 'english';
+export type LanguageOption = 'hindi' | 'gujarati' | 'english' | 'mixed';
 export type RoomStatus = 'lobby' | 'playing' | 'reveal' | 'finished';
 export type AnswerMode = 'text' | 'choice';
 export type EmojiStyle = 'direct' | 'creative';
+export type PuzzleSourceType = 'verified_title' | 'host_lyrics' | 'custom_text';
+export type PuzzleQualityStatus = 'approved' | 'needs_review';
 
-export interface PlaylistTrack {
+export interface EmojiWordMapping {
+  emoji: string;
+  word: string;
+}
+
+export interface SongTextEntry {
   id: string;
-  videoId: string;
-  rawTitle: string;
-  cleanTitle: string;
-  artist: string;
-  movie?: string;
-  language: 'hindi' | 'gujarati';
-  hookStartSeconds: number;
-  approved: boolean;
+  songText: string;
+  artistOrMovie?: string;
+  language: SongLanguage;
 }
 
 export interface EmojiPuzzle {
   id: string;
-  videoId: string;
   songTitle: string;
   artist: string;
   movie: string;
-  language: 'hindi' | 'gujarati';
+  language: SongLanguage;
   directEmojis: string;
   creativeEmojis: string;
   variants: {
@@ -31,17 +33,23 @@ export interface EmojiPuzzle {
     medium: string;
     hard: string;
   };
+  emojiSequence: string[];
+  wordMappings: EmojiWordMapping[];
   activeDifficulty: 'easy' | 'medium' | 'hard';
   activeStyle: EmojiStyle;
   acceptedVariations: string[];
   hintArtistOrMovie: string;
   distractors: string[];
-  hookStartSeconds: number;
+  emojiExplanation: string;
+  sourceType?: PuzzleSourceType;
+  qualityStatus?: PuzzleQualityStatus;
+  sourceText?: string;
+  qualityWarning?: string;
+  qualityScore?: number;
 }
 
 export interface GameConfig {
   gameName: string;
-  playlistUrl: string;
   songCount: number;
   maxPlayers: number;
   mode: GameMode;
